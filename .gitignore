@@ -70,3 +70,7 @@ docs/**/*.md
 **/content**
 
 **/worktrees
+
+# Nix build output
+result
+result-*
