@@ -225,6 +225,11 @@ func TestValidate(t *testing.T) {
 			wantErrContains: "admin_token is required",
 		},
 		{
+			name:            "s3_access_key without s3_secret_key",
+			mutate:          func(c *Config) { c.Garage.S3AccessKey = "AK" },
+			wantErrContains: "must be set together",
+		},
+		{
 			name: "admin auth enabled without username",
 			mutate: func(c *Config) {
 				c.Auth.Admin.Enabled = true
@@ -660,6 +665,13 @@ func TestApplyFileBackedEnvVars(t *testing.T) {
 			configKey: "garage.admin_token",
 			fileBody:  "tok\n",
 			wantValue: "tok",
+		},
+		{
+			name:      "reads s3 secret key from file",
+			envVar:    "GARAGE_UI_GARAGE_S3_SECRET_KEY",
+			configKey: "garage.s3_secret_key",
+			fileBody:  "s3secret\n",
+			wantValue: "s3secret",
 		},
 		{
 			name:      "trims trailing CRLF",

@@ -147,6 +147,20 @@ If your environment needs explicit IPv4-only binding, set `server.host: "0.0.0.0
 
 See [config.example.yaml](config.example.yaml) for all options including authentication, CORS, and logging.
 
+### Dedicated S3 key for the object browser
+
+By default, to browse a bucket Garage UI picks a key with access to it and reads that key's secret through the admin API (`GetKeyInfo`). An admin token allowed to do that can read the secret of every key, including keys with write access.
+
+To avoid that, give Garage UI its own S3 key:
+
+```yaml
+garage:
+  s3_access_key: "GK..."
+  s3_secret_key: "..."
+```
+
+When both are set, every object operation uses this key and the admin token no longer needs `GetKeyInfo`. The object browser then only reaches the buckets this key is allowed on, with the rights you granted it: a read-only key gives a read-only browser, and uploads or deletes fail with an access error.
+
 ### Serving from a subpath
 
 Set `server.base_path` (or `GARAGE_UI_SERVER_BASE_PATH`) to run Garage UI behind a reverse proxy that routes by path — useful when one hostname has to carry several services, e.g. a Tailscale node with `tailscale serve`.
@@ -192,6 +206,8 @@ For Docker and Kubernetes secrets, sensitive env vars can be read from files ins
 Supported vars:
 
 - `GARAGE_UI_GARAGE_ADMIN_TOKEN_FILE`
+- `GARAGE_UI_GARAGE_S3_ACCESS_KEY_FILE`
+- `GARAGE_UI_GARAGE_S3_SECRET_KEY_FILE`
 - `GARAGE_UI_AUTH_ADMIN_USERNAME_FILE`
 - `GARAGE_UI_AUTH_ADMIN_PASSWORD_FILE`
 - `GARAGE_UI_AUTH_JWT_PRIVATE_KEY_FILE`

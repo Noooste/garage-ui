@@ -88,6 +88,29 @@ func uniqueBucket(t *testing.T) string {
 	return name
 }
 
+func TestGetBucketCredentials_DedicatedKeySkipsAdminAPI(t *testing.T) {
+	// nil admin service: any key-secret lookup would panic.
+	s3 := NewS3Service(&config.GarageConfig{
+		Endpoint:    "garage:3900",
+		S3AccessKey: "DEDICATED",
+		S3SecretKey: "dedicated-secret",
+	}, nil)
+
+	for _, op := range []Operation{OpRead, OpWrite, OpRead | OpWrite} {
+		creds, err := s3.getBucketCredentials(context.Background(), "any-bucket", op)
+		if err != nil {
+			t.Fatalf("op %d: getBucketCredentials: %v", op, err)
+		}
+		v, err := creds.GetWithContext(nil)
+		if err != nil {
+			t.Fatalf("op %d: creds.GetWithContext: %v", op, err)
+		}
+		if v.AccessKeyID != "DEDICATED" || v.SecretAccessKey != "dedicated-secret" {
+			t.Errorf("op %d: got AK=%q SK=%q", op, v.AccessKeyID, v.SecretAccessKey)
+		}
+	}
+}
+
 func TestGetBucketCredentials_HappyPath(t *testing.T) {
 	bucket := uniqueBucket(t)
 	secret := "the-secret"

@@ -94,6 +94,10 @@ func setKeyInCache(bucketName string, permissions models.BucketKeyPermission, cr
 }
 
 func (s *S3Service) getBucketCredentials(ctx context.Context, bucketName string, op Operation) (*credentials.Credentials, error) {
+	if s.config.S3AccessKey != "" {
+		return credentials.NewStaticV4(s.config.S3AccessKey, s.config.S3SecretKey, ""), nil
+	}
+
 	cacheKey := fmt.Sprintf("key:%s:%d", bucketName, op)
 	if cached := utils.GlobalCache.Get(cacheKey); cached != nil {
 		return cached.(*credentials.Credentials), nil

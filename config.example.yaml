@@ -30,6 +30,11 @@ garage:
   admin_endpoint: "http://localhost:3903" # Admin API
   admin_token: "changeme"
 
+  # Optional dedicated S3 key for the object browser (set both). The browser
+  # then only has this key's rights, and the admin token no longer needs GetKeyInfo.
+  # s3_access_key: "GK..."
+  # s3_secret_key: "..."
+
 # Enable one or more login methods. If none is enabled, token login is used.
 auth:
   # PEM-encoded Ed25519 key used to sign session tokens.

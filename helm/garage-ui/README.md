@@ -383,6 +383,24 @@ extraEnvs:
     value: /etc/garage-ui/certs/ca.crt
 ```
 
+### Dedicated S3 key for the object browser
+
+To stop Garage UI from reading key secrets through the admin API, give it its own S3 key (see the [main README](../../README.md#dedicated-s3-key-for-the-object-browser)). Pass it from a Secret with `extraEnvs`, not through `config.garage`, which is rendered into a ConfigMap:
+
+```yaml
+extraEnvs:
+  - name: GARAGE_UI_GARAGE_S3_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: garage-ui-s3-key
+        key: access-key
+  - name: GARAGE_UI_GARAGE_S3_SECRET_KEY
+    valueFrom:
+      secretKeyRef:
+        name: garage-ui-s3-key
+        key: secret-key
+```
+
 ### Complete Parameters Reference
 
 For a complete list of all available parameters, see the [values.yaml](values.yaml) file which includes detailed comments for every configuration option.
