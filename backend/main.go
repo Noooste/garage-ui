@@ -66,6 +66,7 @@ func main() {
 	// Parse command-line flags
 	configPath := flag.String("config", "config.yaml", "Path to configuration file")
 	garageTomlPath := flag.String("garage-toml", "", "Path to garage.toml file (extracts Garage connection values)")
+	healthcheck := flag.Bool("healthcheck", false, "Probe the running server's /health endpoint on the configured host and port, then exit")
 	flag.Parse()
 
 	// Env var fallback for --garage-toml
@@ -86,6 +87,14 @@ func main() {
 	if err != nil {
 		// If config fails to load, use default logger to report the error
 		logger.Get().Fatal().Err(err).Str("config_path", *configPath).Msg("Failed to load configuration")
+	}
+
+	if *healthcheck {
+		if err := probeHealth(cfg.Server.Host, cfg.Server.Port); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	// Initialize logger with configuration from config file
