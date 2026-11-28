@@ -22,7 +22,8 @@ const LoggerLocalsKey = "logger"
 // logger configured at startup. Tests pass a buffer-backed logger here.
 //
 // Access-log line fields: request_id, method, path, remote_ip, user_agent,
-// status, duration_ms, bytes_out. Skipped for /health and OPTIONS.
+// status, duration_ms, bytes_out (Content-Length for streamed bodies, which
+// are never buffered). Skipped for /health and OPTIONS.
 // Level is chosen from status: >=500 error, >=400 warn, else info.
 func Logging(base zerolog.Logger) fiber.Handler {
 	return func(c fiber.Ctx) error {
@@ -57,7 +58,12 @@ func Logging(base zerolog.Logger) fiber.Handler {
 		}
 
 		status := c.Response().StatusCode()
-		bytesOut := len(c.Response().Body())
+		// Body() on a streamed response reads the whole stream into memory
+		// (multi-GB downloads OOM, #153), so trust the declared length there.
+		bytesOut := c.Response().Header.ContentLength()
+		if !c.Response().IsBodyStream() {
+			bytesOut = len(c.Response().Body())
+		}
 
 		evt := eventForStatus(&reqLogger, status)
 		evt.

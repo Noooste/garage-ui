@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -162,5 +163,48 @@ func TestLogging_LevelByStatus(t *testing.T) {
 				t.Errorf("status %d → level %v, want %v", tc.status, access["level"], tc.wantLevel)
 			}
 		})
+	}
+}
+
+// Regression for #153: reading Response().Body() on a streamed response makes
+// fasthttp copy the whole stream into memory, so a multi-GB download OOMs.
+func TestLogging_DoesNotDrainStreamedBody(t *testing.T) {
+	var buf bytes.Buffer
+	stillStreaming := false
+	app := fiber.New()
+	app.Use(func(c fiber.Ctx) error {
+		err := c.Next()
+		stillStreaming = c.Response().IsBodyStream()
+		return err
+	})
+	app.Use(RequestID())
+	app.Use(Logging(zerolog.New(&buf)))
+	app.Get("/file", func(c fiber.Ctx) error {
+		return c.SendStream(strings.NewReader("hello world"), 11)
+	})
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/file", nil))
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "hello world" {
+		t.Errorf("client body = %q, want %q", body, "hello world")
+	}
+	if !stillStreaming {
+		t.Error("Logging drained the body stream into memory")
+	}
+
+	var access map[string]any
+	for _, line := range parseLines(t, &buf) {
+		if _, ok := line["status"]; ok {
+			access = line
+		}
+	}
+	if access == nil {
+		t.Fatalf("no access line: %s", buf.String())
+	}
+	if got, _ := access["bytes_out"].(float64); got != 11 {
+		t.Errorf("bytes_out = %v, want 11", access["bytes_out"])
 	}
 }
