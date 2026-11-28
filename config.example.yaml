@@ -1,150 +1,110 @@
 # Garage UI Backend Configuration
+# Every setting can also be set by env var: GARAGE_UI_<SECTION>_<KEY>,
+# e.g. GARAGE_UI_SERVER_BASE_PATH.
 
-# Server configuration
 server:
-  host: "::" # IPv6 wildcard; dual-stack behavior depends on OS/runtime socket settings
+  host: "::" # IPv6 wildcard, usually dual-stack
   port: 8080
   environment: "development" # development, production
-  domain: "localhost" # Domain name for the application
-  protocol: "http" # Protocol for internal communication (http/https)
-  root_url: "http://localhost:8080" # Full external URL for OAuth2 redirects (adjust for production)
+  domain: "localhost"
+  protocol: "http" # http, https
+  root_url: "http://localhost:8080" # External URL, used for OIDC redirects
 
-  # Subpath the app is served under behind a path-routing reverse proxy
-  # (e.g. `tailscale serve --set-path /garage-ui`, or an nginx location block).
-  # Empty (the default) serves from the root.
-  #
-  # The prefix is accepted, not required: routes stay at the root and an
-  # incoming prefix is stripped, so proxies that strip the mount point
-  # (tailscale serve, Traefik StripPrefix, k8s rewrite-target) and proxies that
-  # forward it (nginx proxy_pass) both work without further configuration.
-  # What this changes is what the browser is told: the asset base href, the
-  # SPA's router/API base, and the OIDC redirect URI — all injected at request
-  # time, so no rebuild is needed.
-  # Env var: GARAGE_UI_SERVER_BASE_PATH
+  # Subpath when served behind a path-routing reverse proxy, e.g. "/garage-ui".
+  # Works whether the proxy strips the prefix or forwards it. No rebuild needed.
+  base_path: ""
 
-  base_path: "" # e.g. "/garage-ui"
-  # Directory holding the built frontend (the contents of frontend/dist).
-  # Defaults to "./frontend/dist", resolved against the working directory, which
-  # suits the repo layout and the Docker image. Set an absolute path when the
-  # binary and the assets live in different prefixes, e.g. a FreeBSD rc.d service
-  # with the binary in /usr/local/bin and the assets in /usr/local/www/garage-ui.
-  # If the directory does not exist the UI is not served and every non-API route
-  # returns 404. Env: GARAGE_UI_SERVER_FRONTEND_PATH
+  # Directory of the built frontend. Empty means "./frontend/dist" relative to
+  # the working directory. If it does not exist, the UI is not served.
   frontend_path: ""
 
-  # Request size limits (in bytes)
-  max_body_size: 314572800 # 300MB - Maximum request body size (increase for large file uploads)
-  max_header_size: 32768 # 32KB - raise if an auth proxy's headers cause HTTP 431
-  read_buffer_size: 32768 # 32KB - Read buffer; also caps total header size
-  write_buffer_size: 4096 # 4KB - Write buffer size
+  # Size limits in bytes
+  max_body_size: 314572800 # 300MB, caps upload size
+  max_header_size: 32768 # 32KB, raise if an auth proxy causes HTTP 431
+  read_buffer_size: 32768 # 32KB, also caps total header size
+  write_buffer_size: 4096 # 4KB
 
-# Garage S3 Configuration
 garage:
-  endpoint: "http://localhost:3900" # Garage S3 API endpoint
-  region: "eu-west-1" # S3 region (ensure it matches Garage S3 configuration)
+  endpoint: "http://localhost:3900" # S3 API
+  region: "eu-west-1" # Must match Garage's s3_region
+  admin_endpoint: "http://localhost:3903" # Admin API
+  admin_token: "changeme"
 
-  # Garage Admin API configuration
-  admin_endpoint: "http://localhost:3903" # Garage Admin API endpoint
-  admin_token: "changeme" # Admin API bearer token
-
-# Authentication Configuration
-# You can enable one or both authentication methods
+# Enable one or more login methods. If none is enabled, token login is used.
 auth:
-  # JWT Configuration
-  # Ed25519 private key in PEM format for JWT token signing
-  # If not specified, a new key will be generated on each startup (tokens won't persist across restarts)
+  # PEM-encoded Ed25519 key used to sign session tokens.
   # Generate with: openssl genpkey -algorithm ED25519 -out jwt-key.pem
-  # The key is a 64-byte Ed25519 private key
-  jwt_private_key: "" # Leave empty to auto-generate, or provide PEM-encoded Ed25519 private key
+  # Empty generates a new key on each start, which logs everyone out.
+  jwt_private_key: ""
 
-  # When jwt_private_key is empty, generate a key on first start, save it to this
-  # file and reuse it afterwards, so tokens survive restarts. Empty keeps the
-  # per-start key. The directory must exist. The Docker image sets
-  # /app/data/jwt-key.pem.
-  # Env: GARAGE_UI_AUTH_JWT_PRIVATE_KEY_PATH
+  # If jwt_private_key is empty, generate the key once and store it in this file
+  # so sessions survive restarts. The directory must exist.
   jwt_private_key_path: ""
 
-  # Expose Prometheus metrics at top-level /metrics WITHOUT authentication.
-  # Needed for Prometheus to scrape when auth (admin/token/oidc) is enabled.
-  # WARNING: exposes operational cluster telemetry (no object data or secrets)
-  # to anyone who can reach the port. Restrict with a NetworkPolicy / firewall.
-  metrics_public: false # Set to true to serve /metrics unauthenticated
+  # Serve /metrics without authentication so Prometheus can scrape it.
+  # Exposes cluster telemetry to anyone who can reach the port.
+  metrics_public: false
 
-  # Admin Authentication (username/password)
+  # Username/password login
   admin:
-    enabled: false # Set to true to enable admin login
+    enabled: true
     username: "admin"
-    password: "changeme"
+    password: "admin"
 
-  # Admin Token Authentication
-  # When enabled, users can log in using the Garage admin token
-  # Auto-enabled when no other auth method is configured (zero-config fallback)
+  # Login with the Garage admin token
   token:
-    enabled: false # Set to true to explicitly enable, or leave all auth disabled for auto-enable
+    enabled: false
 
-  # OIDC Configuration
-  # NOTE: When OIDC is enabled, server.root_url is required for OAuth2 redirects
-  # The redirect URL will be automatically constructed as: {root_url}{base_path}/auth/oidc/callback
+  # OIDC login. Requires server.root_url.
+  # Redirect URI: {root_url}{base_path}/auth/oidc/callback
   oidc:
-    enabled: false # Set to true to enable OIDC login
-    provider_name: "Keycloak"
+    enabled: false
+    provider_name: "Keycloak" # Label shown on the login button
     client_id: "garage-ui"
     client_secret: "your-client-secret"
-
-    # OIDC scopes to request
+    issuer_url: "https://keycloak.example.com/realms/master"
     scopes:
       - openid
       - email
       - profile
 
-    # OIDC Provider URLs
-    issuer_url: "https://keycloak.example.com/realms/master"
-
-    # Token validation
+    # Testing only, keep false in production
     skip_issuer_check: false
     skip_expiry_check: false
+    tls_skip_verify: false
 
-    # Attribute mappings
+    # Claims to read user info from
     email_attribute: "email"
     username_attribute: "preferred_username"
     name_attribute: "name"
 
-    # Role-based access (optional)
+    # Claim path holding the user's roles, and the roles that grant admin.
+    # admin_role and admin_roles are merged, any match grants admin.
     role_attribute_path: "resource_access.garage-ui.roles"
-    # Team-based access control (optional, see access_control below).
-    # team_attribute_path: "groups"
-    # Single admin role (backward-compatible).
     admin_role: "admin"
-    # Multiple admin roles: a user is granted admin if ANY of their roles
-    # matches ANY entry below. Values from admin_role and admin_roles are
-    # merged, so you can set either, both, or only admin_roles.
     # admin_roles:
     #   - "garage-admins"
     #   - "platform-team"
 
-    # TLS configuration
-    tls_skip_verify: false # Only set to true for testing, not recommended for production
+    # Claim holding the user's teams, used by access_control below.
+    # team_attribute_path: "groups"
 
-    # Session configuration
-    session_max_age: 86400 # 24 hours in seconds
+    # Session cookie
+    session_max_age: 86400 # Seconds (24h)
     cookie_name: "garage_session"
-    cookie_secure: false # Set to true in production with HTTPS
+    cookie_secure: false # Set to true with HTTPS
     cookie_http_only: true
     cookie_same_site: "lax" # lax, strict, none
 
-    # Single sign-out: logging out also ends the session at the provider,
-    # which then sends the browser here. Defaults to {root_url}/login.
-    # Register this URL with the provider as a valid post-logout redirect URI.
-    # Providers that advertise no end_session_endpoint keep the local-only logout.
+    # Where the provider sends the browser after logout. Defaults to
+    # {root_url}/login. Must be registered with the provider.
     # post_logout_redirect_url: "https://garage-ui.example.com/login"
 
-# Optional: team-based access control (see docs/access-control.md).
-# Absent  -> every authenticated user has full access.
-# Present -> default-deny: OIDC users get only what their teams grant; users
-#            matching no team get 403 everywhere. admin_role users, admin
-#            password logins, and token logins are always full-admin.
-# NOTE: this is UI-layer policy, NOT a security boundary. Anyone holding the
-# Garage admin token or S3 keys bypasses it entirely.
+# Optional team-based access control, see docs/access-control.md.
+# Absent: every authenticated user has full access.
+# Present: OIDC users get only what their teams grant, others get 403.
+# Admin role, password and token logins always have full access.
+# This is UI-level policy only: the admin token and S3 keys bypass it.
 #
 # access_control:
 #   presets:
@@ -153,7 +113,7 @@ auth:
 #                    bucket.delete, object.write, object.delete]
 #   teams:
 #     - name: backend
-#       claim_values: ["garage-team-backend"]   # matched against team_attribute_path claim
+#       claim_values: ["garage-team-backend"] # Matched against team_attribute_path
 #       bindings:
 #         - bucket_prefixes: ["backend-"]
 #           permissions: ["preset:bucket_owner"]
@@ -161,11 +121,10 @@ auth:
 #           permissions: ["preset:bucket_readonly"]
 #       cluster_permissions: [cluster.status, cluster.health]
 
-# CORS Configuration (for frontend)
 cors:
   enabled: true
   allowed_origins:
-    - "*" # Vite default
+    - "*" # Restrict in production
   allowed_methods:
     - GET
     - POST
@@ -178,10 +137,8 @@ cors:
     - Accept
     - Authorization
   allow_credentials: false
-  max_age: 3600
+  max_age: 3600 # Seconds
 
-# Logging Configuration
-# The application uses zerolog for structured logging
 logging:
-  level: "info" # Options: debug, info, warn, error
-  format: "text" # Options: text or json
+  level: "info" # debug, info, warn, error
+  format: "text" # text, json

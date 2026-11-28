@@ -5,24 +5,18 @@ replicaCount: 1
 image:
   repository: noooste/garage-ui
   pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion
-  tag: ""
+  tag: "" # Defaults to the chart appVersion
 
 imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
 extraEnvs: []
-
-# Extra volumes for the pod (e.g. a custom CA certificate ConfigMap)
-extraVolumes: []
-
-# Extra volume mounts for the garage-ui container
+extraVolumes: [] # e.g. a custom CA certificate ConfigMap
 extraVolumeMounts: []
 
-# Extra Kubernetes manifests to deploy alongside the chart.
-# Each entry is rendered through `tpl`, so Helm templating is supported.
-# Useful for ExternalSecret, HTTPRoute, CiliumNetworkPolicy, etc.
+# Extra manifests deployed with the chart (ExternalSecret, HTTPRoute, ...).
+# Rendered through `tpl`, so Helm templating works.
 extraObjects: []
   # - apiVersion: external-secrets.io/v1beta1
   #   kind: ExternalSecret
@@ -47,64 +41,52 @@ config:
     environment: "production"
     domain: "garage-ui.example.com"
     protocol: "http"
-    # Full external URL (required for OIDC)
-    root_url: "https://garage-ui.example.com"
-    # Subpath to serve from when the ingress does path-based routing
-    # (e.g. "/garage-ui"). Empty serves from the root. The prefix is accepted,
-    # not required, so an ingress with rewrite-target works as well as one that
-    # forwards the full path. The OIDC redirect URI becomes
-    # {root_url}{base_path}/auth/oidc/callback. Probes keep using /health.
+    root_url: "https://garage-ui.example.com" # External URL, required for OIDC
+    # Subpath when the ingress routes by path, e.g. "/garage-ui". Works with or
+    # without rewrite-target. Probes keep using /health.
     base_path: ""
-    # Request size limits (in bytes)
-    max_body_size: 314572800  # 300MB
-    max_header_size: 32768    # 32KB - raise if an auth proxy's headers cause HTTP 431
-    read_buffer_size: 32768   # 32KB - also caps total header size
+    # Size limits in bytes
+    max_body_size: 314572800  # 300MB, caps upload size
+    max_header_size: 32768    # 32KB, raise if an auth proxy causes HTTP 431
+    read_buffer_size: 32768   # 32KB, also caps total header size
     write_buffer_size: 4096   # 4KB
 
   garage:
-    # Garage S3 API endpoint
-    endpoint: "http://garage:3900"
+    endpoint: "http://garage:3900" # S3 API
     region: "garage"
-    # Garage Admin API endpoint
-    admin_endpoint: "http://garage:3903"
-    # Admin API bearer token
+    admin_endpoint: "http://garage:3903" # Admin API
     admin_token: ""
-    # Use existing secret for admin token (recommended)
+    # Read the admin token from an existing secret (recommended)
     existingSecret:
       name: ""
       key: "admin-token"
 
   auth:
-    # Ed25519 private key for JWT signing (PEM format)
+    # PEM-encoded Ed25519 key used to sign session tokens.
     # Generate with: openssl genpkey -algorithm ED25519
-    # If not provided and no existing secret is specified, a key will be auto-generated
-    # and persisted in a Kubernetes secret (recommended for production)
+    # If empty and no secret is set below, the chart generates one on first
+    # install and keeps it in a Kubernetes secret.
     jwt_private_key: ""
-    # Use existing secret for JWT private key (optional)
-    # If not specified, the chart will auto-generate a secret on first install
     jwt_private_key_secret:
       name: ""
       key: "jwt-key.pem"
 
-    # Expose Prometheus metrics at top-level /metrics WITHOUT authentication.
-    # Required for Prometheus to scrape when auth (admin/token/oidc) is enabled,
-    # since scrapers do not send credentials. Pairs with serviceMonitor below.
-    # WARNING: exposes operational cluster telemetry (bucket counts, request
-    # rates, storage sizes) unauthenticated, with no object data or secrets. Restrict
-    # access with a NetworkPolicy / trusted scrape network.
+    # Serve /metrics without authentication so Prometheus can scrape it (see
+    # serviceMonitor below). Exposes cluster telemetry to anyone who can reach
+    # the port, so restrict access with a NetworkPolicy.
     metrics_public: false
 
-    # Admin authentication (username/password)
+    # Username/password login
     admin:
-      enabled: false
+      enabled: true
       username: "admin"
-      password: "changeme"
+      password: "admin"
       existingSecret:
         name: ""
         key: "admin-password"
 
-    # OIDC authentication (Keycloak, Auth0, Okta, etc.)
-    # NOTE: Requires server.root_url to be set
+    # OIDC login. Requires server.root_url.
+    # Redirect URI: {root_url}{base_path}/auth/oidc/callback
     oidc:
       enabled: false
       provider_name: "Keycloak"
@@ -117,40 +99,33 @@ config:
         - openid
         - email
         - profile
-      # OIDC provider endpoints
       issuer_url: "https://keycloak.example.com/realms/master"
-      # Validation settings
+      # Testing only, keep false in production
       skip_issuer_check: false
       skip_expiry_check: false
-      # User attribute mappings
+      tls_skip_verify: false
+      # Claims to read user info from
       email_attribute: "email"
       username_attribute: "preferred_username"
       name_attribute: "name"
-      # Role-based access control.
-      # Set admin_role (single value, backward-compatible) and/or admin_roles
-      # (list). Values from both are merged: a user is granted admin if ANY
-      # of their roles matches ANY entry across these two fields.
+      # Claim path holding the user's roles, and the roles that grant admin.
+      # admin_role and admin_roles are merged, any match grants admin.
       role_attribute_path: "resource_access.garage-ui.roles"
       admin_role: "admin"
       admin_roles: []
-      # Team-based access control (optional). OIDC claim (go-jmespath, same
-      # convention as role_attribute_path) listing the user's teams. Required
-      # only when config.access_control.teams is set; leave empty to disable.
-      # See config.access_control below and docs/access-control.md.
+      # Claim path holding the user's teams. Only needed with
+      # config.access_control below.
       team_attribute_path: ""
-      # TLS settings
-      tls_skip_verify: false
-      # Session settings
-      session_max_age: 86400  # 24 hours
+      # Session cookie
+      session_max_age: 86400  # Seconds (24h)
       cookie_name: "garage_session"
       cookie_secure: true
       cookie_http_only: true
-      cookie_same_site: "lax"
-      # Single sign-out target, defaults to {root_url}/login. Register it with
-      # the provider as a valid post-logout redirect URI.
+      cookie_same_site: "lax" # lax, strict, none
+      # Where the provider sends the browser after logout. Defaults to
+      # {root_url}/login. Must be registered with the provider.
       post_logout_redirect_url: ""
 
-  # CORS configuration
   cors:
     enabled: true
     allowed_origins:
@@ -167,21 +142,17 @@ config:
       - Accept
       - Authorization
     allow_credentials: false
-    max_age: 3600
+    max_age: 3600 # Seconds
 
   logging:
-    # Options: debug, info, warn, error
-    level: "info"
-    # Options: json, text
-    format: "json"
+    level: "info" # debug, info, warn, error
+    format: "json" # json, text
 
-  # Optional: team-based access control (see docs/access-control.md).
-  # Absent  -> every authenticated user has full access.
-  # Present -> default-deny: OIDC users get only what their teams grant; users
-  #            matching no team get 403 everywhere. admin_role users, admin
-  #            password logins, and token logins are always full-admin.
-  # NOTE: this is UI-layer policy, NOT a security boundary. Anyone holding the
-  # Garage admin token or S3 keys bypasses it entirely.
+  # Optional team-based access control, see docs/access-control.md.
+  # Absent: every authenticated user has full access.
+  # Present: OIDC users get only what their teams grant, others get 403.
+  # Admin role, password and token logins always have full access.
+  # This is UI-level policy only: the admin token and S3 keys bypass it.
   #
   # access_control:
   #   presets:
@@ -190,7 +161,7 @@ config:
   #                    bucket.delete, object.write, object.delete]
   #   teams:
   #     - name: backend
-  #       claim_values: ["garage-team-backend"]   # matched against the team_attribute_path claim
+  #       claim_values: ["garage-team-backend"] # Matched against team_attribute_path
   #       bindings:
   #         - bucket_prefixes: ["backend-"]
   #           permissions: ["preset:bucket_owner"]
@@ -198,16 +169,13 @@ config:
   #           permissions: ["preset:bucket_readonly"]
   #       cluster_permissions: [cluster.status, cluster.health]
 
-# Pod annotations
 podAnnotations: {}
 
-# Pod security context
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 1000
   fsGroup: 1000
 
-# Container security context
 securityContext:
   allowPrivilegeEscalation: false
   capabilities:
@@ -263,27 +231,19 @@ readinessProbe:
   timeoutSeconds: 3
   failureThreshold: 3
 
-# ServiceMonitor for Prometheus Operator
+# Prometheus Operator ServiceMonitor
 serviceMonitor:
   enabled: false
   interval: 30s
-  # Scrape path. The default /metrics is served only when
-  # config.auth.metrics_public is true (required when authentication is enabled).
-  path: /metrics
+  path: /metrics # Only served when config.auth.metrics_public is true
   labels: {}
 
-# NetworkPolicy
 networkPolicy:
   enabled: false
   policyTypes:
     - Ingress
     - Egress
 
-# Node labels for pod assignment
 nodeSelector: {}
-
-# Tolerations for pod assignment
 tolerations: []
-
-# Affinity for pod assignment
 affinity: {}
