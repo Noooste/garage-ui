@@ -110,11 +110,15 @@ config:
       name_attribute: "name"
       # Claim path holding the user's roles, and the roles that grant admin.
       # admin_role and admin_roles are merged, any match grants admin.
+      # The path is a dotted claim path or a JMESPath expression, for example
+      # "groups[?starts_with(@, 'garage-')]" to keep only matching values.
       role_attribute_path: "resource_access.garage-ui.roles"
       admin_role: "admin"
       admin_roles: []
       # Claim path holding the user's teams. Only needed with
-      # config.access_control below.
+      # config.access_control below. Same syntax as role_attribute_path
+      # (dotted path or JMESPath expression); filter long group lists to keep
+      # the session cookie small.
       team_attribute_path: ""
       # Session cookie
       session_max_age: 86400  # Seconds (24h)

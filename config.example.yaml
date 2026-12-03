@@ -85,6 +85,8 @@ auth:
 
     # Claim path holding the user's roles, and the roles that grant admin.
     # admin_role and admin_roles are merged, any match grants admin.
+    # The path is a dotted claim path or a JMESPath expression, for example
+    # "groups[?starts_with(@, 'garage-')]" to keep only matching values.
     role_attribute_path: "resource_access.garage-ui.roles"
     admin_role: "admin"
     # admin_roles:
@@ -92,6 +94,8 @@ auth:
     #   - "platform-team"
 
     # Claim holding the user's teams, used by access_control below.
+    # Same syntax as role_attribute_path (dotted path or JMESPath expression).
+    # Filtering long group lists keeps the session cookie small.
     # team_attribute_path: "groups"
 
     # Session cookie

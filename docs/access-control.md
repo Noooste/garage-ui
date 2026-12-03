@@ -52,7 +52,8 @@ Reading the example top to bottom:
 
 A few things to know before writing your own:
 
-- `team_attribute_path` is a [go-jmespath](https://github.com/jmespath/go-jmespath) expression evaluated against the OIDC claims, the same convention as `role_attribute_path`. It's required whenever `access_control.teams` is set and OIDC is enabled. If it's missing, the server refuses to start and the error says why.
+- `team_attribute_path` points at the OIDC claim that lists a user's teams, with the same convention as `role_attribute_path`. It's required whenever `access_control.teams` is set and OIDC is enabled. If it's missing, the server refuses to start and the error says why.
+- Both paths are either a plain dotted claim path (`groups`, `resource_access.garage-ui.roles`) or a [JMESPath](https://jmespath.org/) expression. The dotted lookup is tried first, so existing configs keep working; the expression is evaluated only when no claim has that path. Use an expression to keep only the values that matter when the IdP sends a long list, for example `groups[?starts_with(@, 'garage-team-')]`. The values are stored in the session cookie, so a long unfiltered group list can push it past the browser's 4 KB limit, and the login then fails. An invalid expression, or one that matches nothing, resolves no teams (default deny).
 - `access_control` can only be set in the config file. There's no environment variable for it, because nested team and binding lists don't fit flat `GARAGE_UI_*` variables.
 - If `access_control` is present but OIDC is disabled, the server still starts but logs a warning. The policy would gate nothing, since admin-password and token logins are always full admin (see [Admins](#admins)).
 
