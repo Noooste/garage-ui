@@ -15,6 +15,7 @@ import (
 	"Noooste/garage-ui/internal/config"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/jmespath/go-jmespath"
 	"golang.org/x/oauth2"
 )
 
@@ -390,35 +391,60 @@ func extractClaim(claims map[string]interface{}, key string) string {
 	return str
 }
 
-// extractRoles extracts roles from nested claim path (e.g., "resource_access.garage-ui.roles")
+// extractRoles extracts roles (or team values) from the claims using the
+// configured attribute path. The path is either:
+//
+//   - a plain dotted claim path such as "resource_access.garage-ui.roles"
+//     (looked up key by key, so keys with hyphens work), or
+//   - a JMESPath expression such as "groups[?starts_with(@, 'garage-')]",
+//     which allows filtering large claims down to the values that matter.
+//
+// The dotted lookup is tried first so every existing configuration keeps
+// behaving as before; the JMESPath expression is only evaluated when the
+// dotted lookup finds nothing.
 func extractRoles(claims map[string]interface{}, path string) []string {
 	if path == "" {
 		return nil
 	}
 
-	// Split the path by dots to navigate nested claims
+	if value, found := lookupClaimPath(claims, path); found {
+		return extractStringArray(value)
+	}
+
+	// Not a literal claim path: treat it as a JMESPath expression. An invalid
+	// expression or a type error yields no values, like a missing claim.
+	result, err := jmespath.Search(path, claims)
+	if err != nil || result == nil {
+		return nil
+	}
+	return extractStringArray(result)
+}
+
+// lookupClaimPath walks a dotted claim path (e.g. "resource_access.garage-ui.roles")
+// through nested claim objects. It reports whether the full path exists.
+func lookupClaimPath(claims map[string]interface{}, path string) (interface{}, bool) {
 	parts := strings.Split(path, ".")
 
 	current := claims
 	for i, part := range parts {
 		value, ok := current[part]
 		if !ok {
-			return nil
+			return nil, false
 		}
 
 		if i == len(parts)-1 {
-			return extractStringArray(value)
+			return value, true
 		}
 
 		// Navigate to next level
 		next, ok := value.(map[string]interface{})
 		if !ok {
-			return nil
+			return nil, false
 		}
 		current = next
 	}
 
-	return nil
+	return nil, false
 }
 
 // extractStringArray converts an interface{} to []string if possible.

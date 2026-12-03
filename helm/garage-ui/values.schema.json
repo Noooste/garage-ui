@@ -358,7 +358,7 @@
                 },
                 "team_attribute_path": {
                   "type": "string",
-                  "description": "go-jmespath path to the team/group claim used by config.access_control (same convention as role_attribute_path). Required only when access_control.teams is set; empty disables team resolution",
+                  "description": "Dotted claim path or JMESPath expression for the team/group claim used by config.access_control (same convention as role_attribute_path). Required only when access_control.teams is set; empty disables team resolution",
                   "default": ""
                 },
                 "admin_role": {
