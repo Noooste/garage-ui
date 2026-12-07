@@ -423,28 +423,21 @@ func extractRoles(claims map[string]interface{}, path string) []string {
 // lookupClaimPath walks a dotted claim path (e.g. "resource_access.garage-ui.roles")
 // through nested claim objects. It reports whether the full path exists.
 func lookupClaimPath(claims map[string]interface{}, path string) (interface{}, bool) {
+	// strings.Split always returns at least one element.
 	parts := strings.Split(path, ".")
 
 	current := claims
-	for i, part := range parts {
-		value, ok := current[part]
-		if !ok {
-			return nil, false
-		}
-
-		if i == len(parts)-1 {
-			return value, true
-		}
-
-		// Navigate to next level
-		next, ok := value.(map[string]interface{})
+	for _, part := range parts[:len(parts)-1] {
+		// Every level but the last must be an object to descend into.
+		next, ok := current[part].(map[string]interface{})
 		if !ok {
 			return nil, false
 		}
 		current = next
 	}
 
-	return nil, false
+	value, ok := current[parts[len(parts)-1]]
+	return value, ok
 }
 
 // extractStringArray converts an interface{} to []string if possible.
