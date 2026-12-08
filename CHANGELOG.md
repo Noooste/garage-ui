@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.0](https://github.com/Noooste/garage-ui/compare/v0.14.0...v0.15.0) (2026-12-06)
+
+
+### Features
+
+* **config:** add dedicated S3 key support for object browser and update documentation ([7771c37](https://github.com/Noooste/garage-ui/commit/7771c3719682c3e490774e81da3f3841aeec12b9))
+* **config:** refine configuration documentation and update default values for clarity ([fd7c9f6](https://github.com/Noooste/garage-ui/commit/fd7c9f688e9bc806b86913c9fc26d8c0957e21d3))
+* **healthcheck:** implement health check functionality and update Dockerfile ([3f94184](https://github.com/Noooste/garage-ui/commit/3f941849601e4d33b857189691ad0e57ff54655a))
+* **nix:** add Nix flake support for Garage UI and include configuration files ([2c47df2](https://github.com/Noooste/garage-ui/commit/2c47df221cb44ef975932ab37d51c8a2ca399c99))
+
+
+### Bug Fixes
+
+* **logging:** prevent OOM by avoiding body read on streamed responses and update logging of bytes_out ([b189976](https://github.com/Noooste/garage-ui/commit/b189976dd46b6b19d074dbc6395341f6f9f2eae2))
+
 ## [0.14.0](https://github.com/Noooste/garage-ui/compare/v0.13.0...v0.14.0) (2026-10-14)
 
 
