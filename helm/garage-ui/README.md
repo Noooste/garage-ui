@@ -241,7 +241,8 @@ config:
   auth:
     oidc:
       enabled: true
-      # OIDC claim (go-jmespath) listing the user's teams.
+      # OIDC claim listing the user's teams: a dotted claim path or a JMESPath
+      # expression, e.g. "groups[?starts_with(@, 'garage-team-')]".
       team_attribute_path: "groups"
       # admin_role stays optional once access_control is set: unmatched users
       # are denied rather than promoted to admin.
