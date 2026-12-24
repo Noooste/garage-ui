@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/Noooste/garage-ui/compare/v0.15.0...v0.15.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** update vulnerable Go dependencies ([b6b8760](https://github.com/Noooste/garage-ui/commit/b6b876098303d30c60dad281b0c0f9482fe7b278))
+
 ## [0.15.0](https://github.com/Noooste/garage-ui/compare/v0.14.0...v0.15.0) (2026-12-06)
 
 
