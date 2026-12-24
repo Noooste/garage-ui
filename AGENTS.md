@@ -75,7 +75,7 @@ The `Dockerfile` builds the frontend, runs `swag init`, builds the Go binary wit
 
 ## Conventions
 
-- PRs are squash-merged and the PR title must be a Conventional Commit (`feat`, `fix`, `perf`, `docs`, `refactor`, `chore`, `test`, `ci`, `build`), checked by the `pr-title` workflow. Optional scopes: `backend`, `frontend`, `helm`, `ci`, `deps`, `deps-dev`. release-please uses the title for versioning and `CHANGELOG.md`, so do not edit the changelog or version manifests by hand.
+- PRs are squash-merged and the PR title must be a Conventional Commit (`feat`, `fix`, `perf`, `docs`, `refactor`, `chore`, `test`, `ci`, `build`), checked by the `pr-title` workflow. Optional scopes: `backend`, `frontend`, `helm`, `ci`, `deps`, `deps-dev` (`main` is reserved for release-please PRs). release-please uses the title for versioning and `CHANGELOG.md`, so do not edit the changelog or version manifests by hand.
 - User-facing config changes need matching updates in `config.example.yaml`, `README.md`, and the Helm chart values/README.
 
 ## Agent skills

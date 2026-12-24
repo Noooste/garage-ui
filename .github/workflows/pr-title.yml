@@ -32,6 +32,7 @@ jobs:
             ci
             deps
             deps-dev
+            main
           requireScope: false
           subjectPattern: ^[A-Za-z].+[^.]$
           subjectPatternError: |
